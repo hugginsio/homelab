@@ -1,7 +1,9 @@
 # Caddyfile for cbf-he1
 
 {
-    admin localhost:2019
+    admin 0.0.0.0:2019 {
+        origins localhost:2019 127.0.0.1:2019
+    }
     log {
         output stdout
         format console

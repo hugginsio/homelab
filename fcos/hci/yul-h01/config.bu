@@ -110,6 +110,7 @@ storage:
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$DATA_VOLUME":/data \
             -e SELF_UPDATE_ENABLED=true \
+            -e DEPLOY_CONFIG_BASE_DIR=compose/hci/yul-h01/ \
             -e POLL_CONFIG="- url: $REPO_URL
             reference: main" \
             "$IMAGE" apply-self --bootstrap

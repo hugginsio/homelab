@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
 
 name: doco-cd
-working_dir: doco-cd
+working_dir: compose/hci/yul-h01/doco-cd
 compose_files: [compose.yaml]
 timeout: 120
 
 ---
 name: caddy
-working_dir: caddy
+working_dir: compose/hci/yul-h01/caddy
 compose_files: [compose.yaml]
