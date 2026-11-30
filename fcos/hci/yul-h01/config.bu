@@ -1,0 +1,115 @@
+# https://coreos.github.io/butane/config-fcos-v1_7/
+# yaml-language-server: $schema=https://relativ-it.github.io/Butane-Schemas/Butane-Schema.json
+
+variant: fcos
+version: 1.7.0
+passwd:
+  users:
+    - name: core
+      groups:
+        - docker
+      ssh_authorized_keys:
+        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEJzp8T7Wpoa2Lo7Qv+ISvIGjlPfZAghcD182yeK2pwr kyle@huggins.io"
+systemd:
+  units:
+    - name: nftables.service
+      enabled: true
+storage:
+  directories:
+    - path: /opt/doco-cd
+      mode: 0755
+  files:
+    - path: /etc/hostname
+      overwrite: true
+      mode: 0644
+      contents:
+        inline: HCI-YUL-H01
+    - path: /etc/chrony.conf
+      overwrite: true
+      mode: 0644
+      contents:
+        inline: |
+          server time.cloudflare.com iburst
+          driftfile /var/lib/chrony/drift
+          makestep 1.0 3
+          rtcsync
+          keyfile /etc/chrony.keys
+          leapsectz right/UTC
+          logdir /var/log/chrony
+    - path: /etc/zincati/config.d/55-updates-strategy.toml
+      mode: 0644
+      contents:
+        inline: |
+          [updates]
+          strategy = "periodic"
+
+          [[updates.periodic.window]]
+          days = [ "Sat" ]
+          start_time = "12:00"
+          length_minutes = 120
+    - path: /etc/nftables.conf
+      mode: 0644
+      contents:
+        inline: |
+          #!/usr/sbin/nft -f
+
+          flush ruleset
+
+          table inet filter {
+              chain input {
+                  type filter hook input priority 0; policy drop;
+
+                  # Accept loopback
+                  iifname "lo" accept
+
+                  # Drop invalid connections
+                  ct state invalid drop
+
+                  # Accept established and related connections
+                  ct state established,related accept
+
+                  # Accept ICMP (ping, etc.)
+                  ip protocol icmp accept
+                  ip6 nexthdr icmpv6 accept
+
+                  # Accept SSH (port 22)
+                  tcp dport 22 accept
+
+                  # Accept HTTPS (port 443)
+                  tcp dport 443 accept
+
+                  # Log and drop everything else
+                  log prefix "nftables drop: "
+                  drop
+              }
+
+              chain forward {
+                  type filter hook forward priority 0; policy accept;
+              }
+
+              chain output {
+                  type filter hook output priority 0; policy accept;
+              }
+          }
+    - path: /opt/doco-cd/bootstrap.sh
+      mode: 0755
+      contents:
+        inline: |
+          #!/usr/bin/env sh
+          # Run this script once per host and never again.
+          set -eu
+
+          IMAGE="ghcr.io/kimdre/doco-cd:0.138@sha256:9d8d10b795f7ef4372088475fd16277d7b79a0e85434fbfc34270e26fb90ddea"
+          DATA_VOLUME="doco-cd_data"
+          REPO_URL="https://github.com/hugginsio/homelab.git"
+
+          docker volume create "$DATA_VOLUME" >/dev/null
+
+          docker run --rm \
+            --security-opt label=disable \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$DATA_VOLUME":/data \
+            -e SELF_UPDATE_ENABLED=true \
+            -e POLL_CONFIG="- url: $REPO_URL
+            reference: main" \
+            "$IMAGE" apply-self --bootstrap

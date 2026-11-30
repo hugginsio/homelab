@@ -1,0 +1,20 @@
+# Caddyfile for cbf-he1
+
+{
+    admin localhost:2019
+    log {
+        output stdout
+        format console
+    }
+}
+
+# Example: reverse proxy to a local service
+# :80 {
+#     reverse_proxy localhost:8080
+# }
+
+# Example: serve static files
+# :80 {
+#     root * /usr/share/caddy
+#     file_server
+# }
