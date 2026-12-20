@@ -1,0 +1,8 @@
+# Caddy JSON access logs (written by the caddy stack).
+# A glob, not an exact path: CrowdSec starts before Caddy creates the file, and
+# only globs are re-scanned for new files (discovery_poll_interval, default 30s).
+source: file
+filenames:
+  - /var/log/caddy/access*.log
+labels:
+  type: caddy

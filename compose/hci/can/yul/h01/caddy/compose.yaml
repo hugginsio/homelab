@@ -1,0 +1,60 @@
+services:
+  caddy:
+    build:
+      context: .
+    image: homelab/caddy:local
+    # Fixed name: host units and the runbook address it (docker restart caddy).
+    container_name: caddy
+    restart: unless-stopped
+    # Host-only secrets, never in git. Read by compose inside the doco-cd
+    # container, which mounts /etc/homelab for this reason.
+    #   caddy.env:     CF_API_TOKEN, DOMAIN_EXT, ACME_EMAIL, [ACME_CA]
+    #   crowdsec.env:  BOUNCER_KEY_caddy (same file the engine reads)
+    env_file:
+      - /etc/homelab/caddy.env
+      - /etc/homelab/crowdsec.env
+    # The only published port on the node. IPv4 only (see nftables notes).
+    ports:
+      - "0.0.0.0:443:443"
+    volumes:
+      # z: relabel for SELinux (host path is under the doco-cd data volume)
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    tmpfs:
+      - /tmp
+      # Admin API socket
+      - /run/caddy:uid=65532,gid=65532,mode=0700
+    # Non-root bind to 443 without capabilities.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200
+    networks:
+      - edge
+      - proxy
+      - crowdsec
+networks:
+  # Outbound access (ACME) and the published port.
+  edge: {}
+  # Shared resources below are created on the host by homelab-docker-resources.service.
+  # Internal: Caddy <-> backends. Backend stacks join it as external too.
+  proxy:
+    external: true
+    name: proxy
+  # Internal: Caddy <-> CrowdSec.
+  crowdsec:
+    external: true
+    name: crowdsec
+volumes:
+  caddy_data:
+  caddy_config:
+  # Read-only consumer: the crowdsec stack.
+  caddy_logs:
+    external: true
+    name: caddy_logs

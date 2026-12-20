@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://doco.cd/latest/schemas/deploy.schema.json
+
+# Every subdirectory of working_dir containing a compose.yaml is deployed as a
+# stack named after the directory. Per-stack overrides go in a .doco-cd.yaml
+# inside that directory (single YAML document only).
+working_dir: "compose/hci/can/yul/h01"
+compose_files: [compose.yaml]
+auto_discovery:
+  enabled: true
+  depth: 1

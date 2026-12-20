@@ -1,0 +1,12 @@
+# AppSec component, called by the Caddy bouncer. Internal network only; never publish.
+# appsec-default: CrowdSec virtual patching + generic rules.
+# crs-inband: OWASP Core Rule Set, blocking (XSS, SQLi, ...). Expect some
+# false positives on real apps; tune with exclusions per site later.
+source: appsec
+name: caddy-appsec
+listen_addr: 0.0.0.0:7422
+appsec_configs:
+  - crowdsecurity/appsec-default
+  - crowdsecurity/crs-inband
+labels:
+  type: appsec

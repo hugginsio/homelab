@@ -1,0 +1,106 @@
+# Caddyfile for yul-h01
+#
+# {$VAR} / {env.VAR} come from /etc/homelab/*.env on the host (see
+# example.env in this directory). Nothing environment-specific is committed here.
+{
+	# Unix socket only, never TCP. Reach it with:
+	#   docker exec caddy caddy reload --config /etc/caddy/Caddyfile --address unix//run/caddy/admin.sock
+	admin unix//run/caddy/admin.sock
+
+	# Staging first: set ACME_CA to the staging directory in caddy.env, confirm
+	# issuance, then remove it to get production certificates.
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	email {$ACME_EMAIL}
+
+	servers {
+		# No HTTP/3: OVH drops QUIC, and we must not advertise it (Alt-Svc).
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 30s
+			idle 2m
+		}
+	}
+
+	# Publishes A records for the sites below to Cloudflare and keeps them
+	# current. IPv4 only: no AAAA records (the host does not serve 443 on IPv6).
+	# List subdomains explicitly and never "@": a bare zone name would take over
+	# the apex record of the zone. Add a name here for every new site.
+	dynamic_dns {
+		provider cloudflare {env.CF_API_TOKEN}
+		domains {
+			{$DOMAIN_EXT} whoami
+		}
+		# Two independent sources so one bad answer cannot move the records.
+		ip_source simple_http https://icanhazip.com
+		ip_source simple_http https://api.ipify.org
+		versions ipv4
+		# Daily. The host timer homelab-ddns.timer restarts Caddy at 06:00
+		# America/Chicago, which runs a check immediately and realigns this interval.
+		check_interval 24h
+		ttl 5m
+	}
+
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+
+	# CrowdSec bouncer (IP decisions) and AppSec (WAF). The key is registered in
+	# the engine from the same variable (crowdsec/compose.yaml).
+	crowdsec {
+		api_url http://crowdsec:8080
+		api_key {env.BOUNCER_KEY_caddy}
+		appsec_url http://crowdsec:7422
+		ticker_interval 15s
+		enable_hard_fails
+	}
+}
+
+# Reusable: certificates via Cloudflare DNS-01 (port 80 stays closed).
+(cloudflare_tls) {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+}
+
+# Reusable: headers, limits and the access log CrowdSec reads.
+(hardening) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=300"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	request_body {
+		max_size 1MB
+	}
+	log {
+		output file /var/log/caddy/access.log {
+			# CrowdSec runs as root without DAC_OVERRIDE, so the file must be
+			# world-readable. The volume is mounted only into caddy and crowdsec.
+			mode 0644
+			roll_size 50MiB
+			roll_keep 3
+			roll_keep_for 72h
+		}
+		format json
+	}
+}
+
+# Test backend
+whoami.{$DOMAIN_EXT} {
+	import cloudflare_tls
+	import hardening
+
+	# Order matters: bouncer, then AppSec, then the proxy.
+	route {
+		crowdsec
+		appsec
+		reverse_proxy whoami:8080
+	}
+}

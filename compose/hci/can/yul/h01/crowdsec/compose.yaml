@@ -1,0 +1,48 @@
+services:
+  crowdsec:
+    image: "docker.io/crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
+    restart: unless-stopped
+    # /etc/homelab/crowdsec.env: BOUNCER_KEY_caddy=<key>. Registers a bouncer
+    # named "caddy" with that key (one key per bouncer). Also read by caddy.
+    env_file:
+      - /etc/homelab/crowdsec.env
+    environment:
+      # appsec-crs-inband: OWASP Core Rule Set that BLOCKS requests. The plain
+      # appsec-crs / crowdsecurity/crs config is out-of-band (detect only).
+      # appsec-generic-rules is CrowdSec's own rule set, not CRS.
+      COLLECTIONS: >-
+        crowdsecurity/caddy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs-inband
+    volumes:
+      - ./acquis.d:/etc/crowdsec/acquis.d:ro,z
+      - crowdsec_config:/etc/crowdsec
+      # Required volume since CrowdSec 1.7.0.
+      - crowdsec_data:/var/lib/crowdsec/data
+      - caddy_logs:/var/log/caddy:ro
+    # Tested: starts and runs read-only with these tmpfs mounts.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/crowdsec
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    pids_limit: 300
+    networks:
+      # No published ports. LAPI (8080) and AppSec (7422) are reachable only by
+      # containers on the internal network; egress is for the hub and CAPI.
+      - crowdsec
+      - egress
+networks:
+  # Created on the host by homelab-docker-resources.service.
+  crowdsec:
+    external: true
+    name: crowdsec
+  egress: {}
+volumes:
+  crowdsec_config:
+  crowdsec_data:
+  # Created on the host by homelab-docker-resources.service.
+  caddy_logs:
+    external: true
+    name: caddy_logs

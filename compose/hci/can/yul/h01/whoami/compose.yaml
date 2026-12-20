@@ -1,0 +1,20 @@
+services:
+  whoami:
+    image: "docker.io/traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44"
+    restart: unless-stopped
+    # Unprivileged port; Caddy proxies to whoami:8080.
+    command: ["--port", "8080"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 32m
+    pids_limit: 50
+    # No published port; internal network only (owned by the caddy stack).
+    networks:
+      - proxy
+networks:
+  proxy:
+    external: true
+    name: proxy
