@@ -118,9 +118,13 @@ who.{$DOMAIN_EXT} {
 	# seconds. Allow only the owner until the admin passkey is registered, then
 	# delete this matcher and its respond line (see runbook.md).
 	@outside not remote_ip 66.58.155.63/32
-	# Permanent: the admin API stays closed to the internet. Allow the VPN range
-	# here once NetBird exists.
-	@admin_api path /api/admin/*
+	# Permanent: the admin API stays closed to the internet. The admin UI itself
+	# calls /api/admin/* (settings, users, clients), so it only works from an
+	# allowed address. Replace this IP with the VPN range once NetBird exists.
+	@admin_api {
+		path /api/admin/*
+		not remote_ip 66.58.155.63/32
+	}
 
 	route {
 		crowdsec
