@@ -24,6 +24,12 @@ services:
       - crowdsec_config:/etc/crowdsec
       # Required volume since CrowdSec 1.7.0.
       - crowdsec_data:/var/lib/crowdsec/data
+      # The image keeps its preloaded data files in /staging and symlinks them
+      # into the data volume. With a read-only root filesystem, `cscli hub
+      # upgrade` then fails writing through those links (chtimes: read-only file
+      # system) and rule and data updates stop. A named volume here is filled from
+      # the image on first use and is writable.
+      - crowdsec_staging:/staging/var/lib/crowdsec/data
       - caddy_logs:/var/log/caddy:ro
     # Tested: starts and runs read-only with these tmpfs mounts.
     read_only: true
@@ -47,6 +53,7 @@ networks:
     name: crowdsec
   egress: {}
 volumes:
+  crowdsec_staging:
   crowdsec_config:
   crowdsec_data:
   # Created on the host by homelab-docker-resources.service.
