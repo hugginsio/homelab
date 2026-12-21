@@ -43,3 +43,7 @@ terraform.rc
 **/.env
 talos/**/clusterconfig/
 talos/**/talenv.yaml
+
+### Secrets: real env files never go in git; but example.env does
+**/*.env
+!**/example.env
