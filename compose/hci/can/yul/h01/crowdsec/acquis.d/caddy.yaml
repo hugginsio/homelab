@@ -1,8 +1,11 @@
 # Caddy JSON access logs (written by the caddy stack).
-# A glob, not an exact path: CrowdSec starts before Caddy creates the file, and
-# only globs are re-scanned for new files (discovery_poll_interval, default 30s).
+# CrowdSec starts before Caddy creates the file. By default a glob that matches
+# nothing in an existing directory is never rescanned, so the directory is
+# watched explicitly (force_inotify) and also rescanned every 30s as a backstop.
 source: file
 filenames:
   - /var/log/caddy/access*.log
+force_inotify: true
+discovery_poll_enable: true
 labels:
   type: caddy

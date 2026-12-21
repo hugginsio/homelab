@@ -13,7 +13,12 @@ services:
       COLLECTIONS: >-
         crowdsecurity/caddy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs-inband
     volumes:
-      - ./acquis.d:/etc/crowdsec/acquis.d:ro,z
+      # Mount the acquisition files one by one, not the directory: the image's
+      # entrypoint rsyncs defaults into /etc/crowdsec on first start under
+      # `set -e`, and a read-only acquis.d directory makes that fail (exit 23),
+      # so the container only came up on its second try.
+      - ./acquis.d/caddy.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro,z
+      - ./acquis.d/appsec.yaml:/etc/crowdsec/acquis.d/appsec.yaml:ro,z
       - crowdsec_config:/etc/crowdsec
       # Required volume since CrowdSec 1.7.0.
       - crowdsec_data:/var/lib/crowdsec/data
