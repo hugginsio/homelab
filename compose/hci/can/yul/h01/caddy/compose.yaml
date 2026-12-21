@@ -5,6 +5,12 @@ services:
     image: homelab/caddy:local
     # Fixed name: host units and the runbook address it (docker restart caddy).
     container_name: caddy
+    labels:
+      # Env files in /etc/homelab are read when the container is created, and
+      # changing them does not change this file, so Doco-CD would not redeploy.
+      # After editing caddy.env or crowdsec.env on the node, bump this number,
+      # commit and push: Doco-CD recreates the container within ~5 minutes.
+      homelab.env-revision: "1"
     restart: unless-stopped
     # Host-only secrets, never in git. Read by compose inside the doco-cd
     # container, which mounts /etc/homelab for this reason.
