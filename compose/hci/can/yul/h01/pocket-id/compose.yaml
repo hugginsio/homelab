@@ -1,0 +1,52 @@
+services:
+  pocket-id:
+    image: "docker.io/pocketid/pocket-id:v3.3.0@sha256:61e663242502fd0db1207219b3837ac08e6cfa3b82c5391b22852a5fd758aa75"
+    restart: unless-stopped
+    # Secrets and site-specific values (APP_URL, ENCRYPTION_KEY, SMTP_*) live
+    # on the host. See example.env in this directory.
+    env_file: /etc/homelab/pocket-id.env
+    environment:
+      # Caddy is the only thing that can reach this container (no published
+      # port, internal network), so trusting forwarded headers is safe. It also
+      # means CrowdSec and Pocket ID's rate limits see the real client address.
+      TRUST_PROXY: "true"
+      # No outbound telemetry or lookups we do not need.
+      ANALYTICS_DISABLED: "true"
+      VERSION_CHECK_DISABLED: "true"
+      FIDO_MDS_URL: "disabled"
+      FIDO_CMDS_URL: "disabled"
+      ICON_LIBRARY_URL: "disabled"
+    # The image already runs as 65532 and listens on 1411.
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+      interval: 1m30s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
+    volumes:
+      # SQLite database and uploads. Back this up together with ENCRYPTION_KEY.
+      - pocket-id-data:/app/data
+      # Disposable cache.
+      - pocket-id-cache:/app/cache
+    networks:
+      # Caddy reaches us here. No published port.
+      - proxy
+      # Outbound only, for SMTP. The proxy network is internal (no internet).
+      - egress
+volumes:
+  pocket-id-data:
+  pocket-id-cache:
+networks:
+  proxy:
+    external: true
+    name: proxy
+  egress:

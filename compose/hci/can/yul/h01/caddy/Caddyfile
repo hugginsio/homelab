@@ -31,14 +31,14 @@
 	dynamic_dns {
 		provider cloudflare {env.CF_API_TOKEN}
 		domains {
-			{$DOMAIN_EXT} whoami
+			{$DOMAIN_EXT} whoami who
 		}
 		# Two independent sources so one bad answer cannot move the records.
 		ip_source simple_http https://icanhazip.com
 		ip_source simple_http https://api.ipify.org
 		versions ipv4
-		# Daily. The host timer homelab-ddns.timer restarts Caddy at 06:00
-		# America/Chicago, which runs a check immediately and realigns this interval.
+		# Checked on every start and then daily. The node's IP is static, so this
+		# mostly creates missing records and corrects drift.
 		check_interval 24h
 		ttl 5m
 	}
@@ -69,15 +69,16 @@
 }
 
 # Reusable: headers, limits and the access log CrowdSec reads.
+# Usage: import hardening <max request body size>, for example 1MB.
 (hardening) {
 	header {
 		-Server
-		Strict-Transport-Security "max-age=300"
+		Strict-Transport-Security "max-age=604800"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 	}
 	request_body {
-		max_size 1MB
+		max_size {args[0]}
 	}
 	log {
 		output file /var/log/caddy/access.log {
@@ -95,12 +96,37 @@
 # Test backend
 whoami.{$DOMAIN_EXT} {
 	import cloudflare_tls
-	import hardening
+	import hardening 1MB
 
 	# Order matters: bouncer, then AppSec, then the proxy.
 	route {
 		crowdsec
 		appsec
 		reverse_proxy whoami:8080
+	}
+}
+
+# Pocket ID (identity provider). Passkeys are bound to this host name, so do not
+# rename it casually.
+who.{$DOMAIN_EXT} {
+	import cloudflare_tls
+	# Uploads (logos, profile pictures) are up to 10 MB.
+	import hardening 10MB
+
+	# TEMPORARY first-run gate. The first visitor to a fresh Pocket ID becomes
+	# its admin, and new host names appear in public certificate logs within
+	# seconds. Allow only the owner until the admin passkey is registered, then
+	# delete this matcher and its respond line (see runbook.md).
+	@outside not remote_ip 66.58.155.63/32
+	# Permanent: the admin API stays closed to the internet. Allow the VPN range
+	# here once NetBird exists.
+	@admin_api path /api/admin/*
+
+	route {
+		crowdsec
+		appsec
+		respond @outside 403
+		respond @admin_api 403
+		reverse_proxy pocket-id:1411
 	}
 }

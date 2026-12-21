@@ -19,6 +19,8 @@ services:
       # so the container only came up on its second try.
       - ./acquis.d/caddy.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro,z
       - ./acquis.d/appsec.yaml:/etc/crowdsec/acquis.d/appsec.yaml:ro,z
+      # Per-site WAF exceptions (loaded by name from acquis.d/appsec.yaml).
+      - ./appsec-configs/pocket-id.yaml:/etc/crowdsec/appsec-configs/pocket-id.yaml:ro,z
       - crowdsec_config:/etc/crowdsec
       # Required volume since CrowdSec 1.7.0.
       - crowdsec_data:/var/lib/crowdsec/data
