@@ -113,11 +113,6 @@ who.{$DOMAIN_EXT} {
 	# Uploads (logos, profile pictures) are up to 10 MB.
 	import hardening 10MB
 
-	# TEMPORARY first-run gate. The first visitor to a fresh Pocket ID becomes
-	# its admin, and new host names appear in public certificate logs within
-	# seconds. Allow only the owner until the admin passkey is registered, then
-	# delete this matcher and its respond line (see runbook.md).
-	@outside not remote_ip 66.58.155.63/32
 	# Permanent: the admin API stays closed to the internet. The admin UI itself
 	# calls /api/admin/* (settings, users, clients), so it only works from an
 	# allowed address. Replace this IP with the VPN range once NetBird exists.
@@ -129,7 +124,6 @@ who.{$DOMAIN_EXT} {
 	route {
 		crowdsec
 		appsec
-		respond @outside 403
 		respond @admin_api 403
 		reverse_proxy pocket-id:1411
 	}
