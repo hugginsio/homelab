@@ -11,7 +11,7 @@ services:
       # appsec-crs / crowdsecurity/crs config is out-of-band (detect only).
       # appsec-generic-rules is CrowdSec's own rule set, not CRS.
       COLLECTIONS: >-
-        crowdsecurity/caddy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs-inband
+        crowdsecurity/caddy crowdsecurity/sshd crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs-inband
     volumes:
       # Mount the acquisition files one by one, not the directory: the image's
       # entrypoint rsyncs defaults into /etc/crowdsec on first start under
@@ -19,6 +19,9 @@ services:
       # so the container only came up on its second try.
       - ./acquis.d/caddy.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro,z
       - ./acquis.d/appsec.yaml:/etc/crowdsec/acquis.d/appsec.yaml:ro,z
+      - ./acquis.d/sshd.yaml:/etc/crowdsec/acquis.d/sshd.yaml:ro,z
+      # Decision profiles: worst offenders also get a ban-nft decision.
+      - ./profiles.yaml:/etc/crowdsec/profiles.yaml:ro,z
       # Per-site WAF exceptions (loaded by name from acquis.d/appsec.yaml).
       - ./appsec-configs/pocket-id.yaml:/etc/crowdsec/appsec-configs/pocket-id.yaml:ro,z
       - crowdsec_config:/etc/crowdsec
@@ -31,6 +34,8 @@ services:
       # the image on first use and is writable.
       - crowdsec_staging:/staging/var/lib/crowdsec/data
       - caddy_logs:/var/log/caddy:ro
+      # Written by homelab-sshd-log.service on the host.
+      - /var/log/homelab/sshd:/var/log/sshd:ro,z
     # Tested: starts and runs read-only with these tmpfs mounts.
     read_only: true
     tmpfs:
@@ -41,9 +46,14 @@ services:
       - no-new-privileges:true
     mem_limit: 768m
     pids_limit: 300
+    # LAPI on the host's loopback only, for the firewall bouncer (host network).
+    # Docker cannot publish from an internal network, so this works through the
+    # `egress` network. AppSec (7422) is never published.
+    ports:
+      - "127.0.0.1:8080:8080"
     networks:
-      # No published ports. LAPI (8080) and AppSec (7422) are reachable only by
-      # containers on the internal network; egress is for the hub and CAPI.
+      # LAPI (8080) and AppSec (7422) are reachable by containers on the internal
+      # network; egress is for the hub and CAPI.
       - crowdsec
       - egress
 networks:

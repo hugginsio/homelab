@@ -1,0 +1,24 @@
+services:
+  crowdsec-bouncer:
+    build: .
+    image: homelab/crowdsec-bouncer:v0.0.38
+    container_name: crowdsec-bouncer
+    restart: unless-stopped
+    # /etc/homelab/crowdsec-bouncer.env: API_KEY=<same value as BOUNCER_KEY_firewall
+    # in crowdsec.env>.
+    env_file:
+      - /etc/homelab/crowdsec-bouncer.env
+    # nftables lives in the host's network namespace, so this one container needs
+    # host networking and NET_ADMIN. It publishes nothing and listens on nothing.
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./config.yaml:/etc/crowdsec-firewall-bouncer/config.yaml:ro,z
+    mem_limit: 64m
+    pids_limit: 50

@@ -1,0 +1,41 @@
+# Replaces the image default. The last two profiles are the stock ones, so every
+# alert still gets the usual 4h "ban" that Caddy's bouncer enforces at layer 7.
+#
+# The first two profiles pick out the worst offenders and add a SECOND decision
+# of type "ban-nft". Only the firewall bouncer asks for that type
+# (crowdsec-bouncer/config.yaml), so only these IPs are dropped in nftables.
+# `on_success: continue` lets the alert fall through to the stock profile too.
+# Tune the thresholds and durations here.
+name: worst_offenders_ssh
+filters:
+  # sshd is key-only here, so any brute-force or probing against it is pure noise.
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() startsWith "crowdsecurity/ssh"
+decisions:
+  - type: ban-nft
+    duration: 24h
+on_success: continue
+---
+name: worst_offenders_repeat
+filters:
+  # The 4th time within 24h that an address earns a ban of any kind.
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && GetDecisionsSinceCount(Alert.GetValue(), "24h") >= 3
+decisions:
+  - type: ban-nft
+    duration: 168h
+on_success: continue
+---
+name: default_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: break
+---
+name: default_range_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Range"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: break
