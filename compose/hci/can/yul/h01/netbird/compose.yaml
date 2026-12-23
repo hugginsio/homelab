@@ -24,7 +24,9 @@ services:
     # Port 80 without NET_BIND_SERVICE.
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
-    mem_limit: 512m
+    # The first start builds a GeoLite2 city database (downloaded, then
+    # imported into SQLite); 512m was OOM-killed there on the real node.
+    mem_limit: 1024m
     pids_limit: 300
     ports:
       # STUN. UDP is not proxied by Caddy. IPv4 only, like 443. Published ports
