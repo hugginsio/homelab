@@ -25,6 +25,9 @@ services:
     volumes:
       # z: relabel for SELinux (host path is under the doco-cd data volume)
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      # Trusted public addresses for admin surfaces. Host-only, never in git
+      # (trusted-ips.example.caddy). Must exist before this stack is deployed.
+      - /etc/homelab/trusted-ips.caddy:/etc/caddy/trusted-ips.caddy:ro,z
       - caddy_data:/data
       - caddy_config:/config
       - caddy_logs:/var/log/caddy

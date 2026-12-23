@@ -1,0 +1,12 @@
+# Per-site WAF exception for NetBird's login and API, loaded after
+# crowdsecurity/crs-inband (see acquis.d/appsec.yaml).
+#
+# Same reason as pocket-id.yaml: CRS rule 911100 only allows GET, HEAD, POST and
+# OPTIONS, but the NetBird API uses PUT and DELETE (and PATCH). Limited to the
+# two NetBird hosts. Extend this file if the dashboard shows other false
+# positives (check `cscli alerts list` / the AppSec logs for the rule id).
+name: homelab/netbird
+pre_eval:
+  - filter: IsInBand && (req.Host startsWith "mesh." || req.Host startsWith "admin.mesh.")
+    apply:
+      - RemoveInBandRuleByID(911100)

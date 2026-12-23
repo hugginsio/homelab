@@ -24,6 +24,7 @@ services:
       - ./profiles.yaml:/etc/crowdsec/profiles.yaml:ro,z
       # Per-site WAF exceptions (loaded by name from acquis.d/appsec.yaml).
       - ./appsec-configs/pocket-id.yaml:/etc/crowdsec/appsec-configs/pocket-id.yaml:ro,z
+      - ./appsec-configs/netbird.yaml:/etc/crowdsec/appsec-configs/netbird.yaml:ro,z
       - crowdsec_config:/etc/crowdsec
       # Required volume since CrowdSec 1.7.0.
       - crowdsec_data:/var/lib/crowdsec/data

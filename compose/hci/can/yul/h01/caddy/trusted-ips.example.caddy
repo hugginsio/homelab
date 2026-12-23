@@ -1,0 +1,15 @@
+# Copy to /etc/homelab/trusted-ips.caddy (root-owned, mode 0600) BEFORE pushing
+# the caddy stack: a missing bind source would be created as a directory.
+#
+# Public addresses allowed to reach admin surfaces (NetBird dashboard and API,
+# Pocket ID's /api/admin/*). This is not authentication; the apps keep their own
+# logins. It admits everyone behind a shared (mobile, office) address, and an
+# address change locks you out until you edit this file.
+#
+# After editing: docker exec caddy caddy reload --config /etc/caddy/Caddyfile --address unix//run/caddy/admin.sock
+# Keep the same addresses in the CrowdSec allowlist, so a trusted address can
+# never end up in crowdsec_worst (nftables would drop 2222 and 443 for it).
+# Break-glass if locked out: SSH on 2222, then tunnel to the container directly.
+(trusted_ips) {
+	@untrusted not remote_ip CHANGE_ME/32
+}

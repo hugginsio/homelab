@@ -1,0 +1,48 @@
+# NetBird server configuration. Copy to /etc/homelab/netbird/config.yaml
+# (directory 0700, file root-owned 0600) and replace every CHANGE_ME and
+# example.com. Host-rendered because sessionCookieEncryptionKey has no
+# environment-variable override. Generated from NetBird v0.85.2's
+# getting-started.sh, adapted for two host names and our Caddy.
+#
+# Generate each secret with:  openssl rand -base64 32
+# Keep copies of authSecret and both encryption keys OFF the node (a password
+# manager): a restored database is unreadable without store.encryptionKey.
+server:
+  listenAddress: ":80"
+  # Public client endpoint (what peers connect to), no path.
+  exposedAddress: "https://mesh.example.com:443"
+  stunPorts:
+    - 3478
+  metricsPort: 9090
+  healthcheckAddress: ":9000"
+  logLevel: "info"
+  logFile: "console"
+
+  authSecret: "CHANGE_ME"
+  dataDir: "/var/lib/netbird"
+
+  auth:
+    # Public host: clients and the dashboard both validate tokens against it.
+    issuer: "https://mesh.example.com/oauth2"
+    signKeyRefreshEnabled: true
+    # Set true only after an external IdP (Pocket ID, see manual-steps.md
+    # section 7 step 10) works: it removes the local password login.
+    localAuthDisabled: false
+    sessionCookieEncryptionKey: "CHANGE_ME"
+    # The dashboard lives on the admin host.
+    dashboardRedirectURIs:
+      - "https://admin.mesh.example.com/nb-auth"
+      - "https://admin.mesh.example.com/nb-silent-auth"
+    cliRedirectURIs:
+      - "http://localhost:53000/"
+
+  # Caddy is the only thing in front of us. Docker's default pools are
+  # 172.16.0.0/12; narrow this to the proxy network's subnet if you want it
+  # exact (docker network inspect proxy).
+  reverseProxy:
+    trustedHTTPProxies:
+      - "172.16.0.0/12"
+
+  store:
+    engine: "sqlite"
+    encryptionKey: "CHANGE_ME"
