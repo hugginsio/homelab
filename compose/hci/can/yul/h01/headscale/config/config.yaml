@@ -1,0 +1,79 @@
+listen_addr: 0.0.0.0:8080
+metrics_listen_addr: 127.0.0.1:9090
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+
+prefixes:
+  v4: 100.77.0.0/16
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+# Embedded DERP relay and STUN. verify_clients: only nodes of this tailnet may
+# relay. derp.server.ipv4/ipv6 are deliberately NOT set (behind a proxy, with
+# split DNS). Tailscale's public map is dropped later, once this one is proven
+# (set urls: []); until then it is the fallback.
+derp:
+  server:
+    enabled: true
+    region_id: 999
+    region_code: headscale
+    region_name: Headscale Embedded DERP
+    verify_clients: true
+    stun_listen_addr: 0.0.0.0:3478
+    private_key_path: /var/lib/headscale/derp_server_private.key
+    automatically_add_embedded_derp_region: true
+  urls:
+    - https://controlplane.tailscale.com/derpmap/default
+  paths: []
+  auto_update_enabled: true
+  update_frequency: 3h
+
+disable_check_updates: true
+
+# 0 = no expiry for nodes without one requested. Tagged nodes never expire.
+node:
+  expiry: 0
+
+database:
+  type: sqlite
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+    write_ahead_log: true
+
+# The policy is a host file (real email addresses, never in git).
+# See policy.example.hujson. Reload after editing: docker kill -s HUP headscale
+policy:
+  mode: file
+  path: /policy/policy.hujson
+
+dns:
+  magic_dns: true
+  # Not a real TLD, never queried publicly. Must not contain the server_url host.
+  base_domain: mesh.hci
+  # Do NOT take over the clients' DNS: only the split-DNS domains below go to us.
+  override_local_dns: false
+  nameservers:
+    global: []
+    # Set through HEADSCALE_DNS_NAMESERVERS_SPLIT (JSON), see example.env.
+    split: {}
+  search_domains: []
+  extra_records: []
+
+unix_socket: /var/run/headscale/headscale.sock
+unix_socket_permission: "0770"
+
+log:
+  level: info
+  format: text
+
+logtail:
+  enabled: false
+
+taildrop:
+  enabled: false
+
+auto_update:
+  enabled: false

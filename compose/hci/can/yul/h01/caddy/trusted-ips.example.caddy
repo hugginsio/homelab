@@ -1,8 +1,8 @@
 # Copy to /etc/homelab/trusted-ips.caddy (root-owned, mode 0600) BEFORE pushing
 # the caddy stack: a missing bind source would be created as a directory.
 #
-# Public addresses allowed to reach admin surfaces (NetBird dashboard and API,
-# Pocket ID's /api/admin/*). This is not authentication; the apps keep their own
+# Public addresses allowed to reach admin surfaces (Headplane at /admin on the
+# mesh host, Pocket ID's /api/admin/*). This is not authentication; the apps keep their own
 # logins. It admits everyone behind a shared (mobile, office) address, and an
 # address change locks you out until you edit this file.
 #

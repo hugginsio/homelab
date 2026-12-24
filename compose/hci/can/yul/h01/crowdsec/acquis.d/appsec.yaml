@@ -10,6 +10,6 @@ appsec_configs:
   - crowdsecurity/appsec-default
   - crowdsecurity/crs-inband
   - homelab/pocket-id
-  - homelab/netbird
+  - homelab/headscale
 labels:
   type: appsec

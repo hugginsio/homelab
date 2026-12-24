@@ -1,0 +1,63 @@
+services:
+  # Control plane, embedded DERP relay and STUN, SQLite. Caddy fronts everything
+  # except STUN (see caddy/Caddyfile, host mesh.<domain>). Administer with
+  #   docker exec headscale headscale <command>
+  headscale:
+    image: "docker.io/headscale/headscale:0.29.9@sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8"
+    container_name: headscale
+    command: ["serve"]
+    labels:
+      # /etc/homelab/headscale.env and the policy file are read when the
+      # container is created; editing them does not change this file. After
+      # editing headscale.env, bump this number, commit and push. (A policy
+      # change needs no recreate: docker kill -s HUP headscale.)
+      homelab.env-revision: "1"
+    restart: unless-stopped
+    # Host-only: server URL, OIDC client, trusted proxies, split DNS. See example.env.
+    env_file: /etc/homelab/headscale.env
+    volumes:
+      # Non-secret settings. The DIRECTORY is mounted, not the file: a single-file
+      # bind mount goes stale when the file is replaced (checkout, editor).
+      - ./config:/etc/headscale:ro,z
+      # Access policy with real email addresses: host-only, never in git
+      # (policy.example.hujson). Create the directory and file BEFORE pushing the
+      # stack, or the container will not start. Directory mount, same reason.
+      - /etc/homelab/headscale:/policy:ro,z
+      # SQLite database, noise key, DERP key. This is the whole control plane:
+      # back it up.
+      - headscale-data:/var/lib/headscale
+    # Unix socket for `docker exec headscale headscale ...`.
+    tmpfs:
+      - /var/run/headscale
+      - /tmp
+    # The image runs as root; the volume it creates is root-owned. Everything
+    # else is locked down (tested: read-only filesystem, no capabilities).
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "/ko-app/headscale", "health"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    ports:
+      # STUN for the embedded DERP. UDP is not proxied by Caddy. IPv4 only, like
+      # 443. Published ports do not work on internal networks, hence egress.
+      - "0.0.0.0:3478:3478/udp"
+    networks:
+      # Caddy and Headplane reach us here (container_name headscale, port 8080).
+      - proxy
+      # Outbound: OIDC discovery and login against Pocket ID, DERP map updates.
+      - egress
+volumes:
+  headscale-data:
+networks:
+  proxy:
+    external: true
+    name: proxy
+  # Outbound-capable network, required for the published STUN port.
+  egress: {}

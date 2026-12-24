@@ -17,7 +17,7 @@
 		protocols h1 h2
 		max_header_size 16KB
 		# No hard read_body/write caps: they would cut gRPC streams and
-		# WebSockets (NetBird). Stall timeouts per site instead, see (hardening).
+		# WebSockets (Headscale control plane). Stall timeouts per site instead, see (hardening).
 		timeouts {
 			read_header 10s
 			idle 2m
@@ -31,7 +31,7 @@
 	dynamic_dns {
 		provider cloudflare {env.CF_API_TOKEN}
 		domains {
-			{$DOMAIN_EXT} whoami who mesh admin.mesh
+			{$DOMAIN_EXT} whoami who mesh
 		}
 		# Two independent sources so one bad answer cannot move the records.
 		ip_source simple_http https://icanhazip.com
@@ -77,7 +77,7 @@ import /etc/caddy/trusted-ips.caddy
 # Usage: import hardening <max request body size> <stall timeout>
 # for example: import hardening 1MB 30s. The stall timeouts end a connection that
 # stops sending (read) or stops reading (write) for that long; a healthy long
-# transfer is never cut. Use a long value only for streaming sites (NetBird).
+# transfer is never cut. Use a long value only for streaming sites (Headscale).
 (hardening) {
 	timeouts {
 		read_timeout {args[1]}
@@ -140,53 +140,50 @@ who.{$DOMAIN_EXT} {
 	}
 }
 
-# NetBird, public host: what clients need and nothing else (gRPC, relay and the
-# IdP login). No dashboard, no management API, no WebSocket proxy: those are on
-# the admin host. STUN (UDP 3478) is published directly, not through Caddy.
+# Headscale control plane, embedded DERP relay and Headplane (admin UI), one
+# host. STUN (UDP 3478) is published directly by the headscale container, not
+# through Caddy. Headscale also serves /api/v1, /swagger and /version on the same
+# listener: only the paths below are proxied, everything else is 404 (verified
+# locally against 0.29.9).
 mesh.{$DOMAIN_EXT} {
 	import cloudflare_tls
-	# Long stall timeouts: gRPC and relay connections stay open for hours.
+	# Long stall timeouts: the control connection and DERP relay stay open for
+	# hours, mostly idle.
 	import hardening 1MB 24h
 
 	route {
 		crowdsec
-		@grpc {
-			header Content-Type application/grpc*
-			path /management.ManagementService/* /signalexchange.SignalExchange/*
-		}
-		reverse_proxy @grpc h2c://netbird-server:80
-		reverse_proxy /relay* netbird-server:80
-		# Only the login pages are inspected; relay and gRPC are never.
-		handle /oauth2/* {
-			# route: appsec is not an ordered handler, so it needs its own route.
+
+		# Headplane: trusted addresses only (same list as Pocket ID's admin API).
+		# It reaches Headscale's API itself, over the proxy network.
+		handle /admin* {
+			import trusted_ips
+			# One route: the gate must run before appsec and the proxy, and the
+			# default directive order would put a nested route before respond.
 			route {
+				respond @untrusted 403
 				appsec
-				reverse_proxy netbird-server:80
+				reverse_proxy headplane:3000
 			}
 		}
+
+		# Client login and node registration (OIDC): inspected.
+		@auth path /oidc/* /register/*
+		handle @auth {
+			route {
+				appsec
+				reverse_proxy headscale:8080
+			}
+		}
+
+		# Tailscale control protocol (HTTP upgrade), key exchange, DERP relay
+		# and bootstrap, health, and the Apple/Windows client profile pages.
+		# Never inspected: long-lived and binary.
+		@public path /ts2021 /key /derp /derp/* /bootstrap-dns /health /verify /apple* /windows*
+		handle @public {
+			reverse_proxy headscale:8080
+		}
+
 		respond 404
-	}
-}
-
-# NetBird, admin host: dashboard and management API, trusted addresses only.
-admin.mesh.{$DOMAIN_EXT} {
-	import cloudflare_tls
-	import hardening 1MB 24h
-	import trusted_ips
-
-	route {
-		crowdsec
-		respond @untrusted 403
-		# Browser SSH/RDP (WebSocket) and the REST API.
-		handle /ws-proxy/* {
-			reverse_proxy netbird-server:80
-		}
-		handle /api/* {
-			route {
-				appsec
-				reverse_proxy netbird-server:80
-			}
-		}
-		reverse_proxy dashboard:80
 	}
 }
