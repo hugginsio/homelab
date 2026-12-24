@@ -1,11 +1,14 @@
-// Copy to /etc/homelab/headscale/policy.hujson (root-owned, 0600; the directory
-// 0700) and replace the placeholder addresses. The real file lives ONLY on the
-// host (it names real people); keep a copy off the node.
+// Seed for the access policy. Copy to /etc/homelab/headscale/policy.hujson
+// (root-owned, 0600; the directory 0700) and replace the placeholder addresses.
+// The real file lives ONLY on the host (it names real people); keep a copy off
+// the node.
 //
-// The directory is mounted, not the file, so you can replace the file with an
-// editor. Reload without a restart: docker kill -s HUP headscale
-// Headscale refuses to start with a policy it cannot validate, so write this
-// before the first push. Format: HuJSON (comments and trailing commas allowed).
+// Headscale runs with policy.mode: database: the LIVE policy is in its database,
+// edited in Headplane (Access Control) or with the CLI. This file is only loaded
+// when you ask:  docker exec headscale headscale policy set -f /policy/policy.hujson
+// An empty database policy allows ALL traffic, so load this right after any reset,
+// and refresh it from the live one (headscale policy get) after changes made in
+// Headplane. Format: HuJSON (comments and trailing commas allowed).
 // Users are referenced by the email address Headscale stored from the OIDC login
 // (alice@example.com), or by username plus "@" (alice@) for users that have none
 // (e.g. created with the CLI). References match a provider identifier first, then

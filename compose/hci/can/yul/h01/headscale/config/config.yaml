@@ -43,11 +43,17 @@ database:
     path: /var/lib/headscale/db.sqlite
     write_ahead_log: true
 
-# The policy is a host file (real email addresses, never in git).
-# See policy.example.hujson. Reload after editing: docker kill -s HUP headscale
+# The policy lives in the database (the headscale-data volume) and is edited in
+# Headplane (Access Control) or with `headscale policy get|set`. Headscale does
+# not read a policy file in this mode. An EMPTY database policy allows all traffic:
+# after any reset, load one immediately. The host file /etc/homelab/headscale/
+# policy.hujson (mounted at /policy, real email addresses, never in git) is only a
+# seed and backup; see policy.example.hujson:
+#   docker exec headscale headscale policy set -f /policy/policy.hujson
+# Keep that file in step when you change the policy in Headplane
+# (`headscale policy get > ...`), or you will seed an old one.
 policy:
-  mode: file
-  path: /policy/policy.hujson
+  mode: database
 
 dns:
   magic_dns: true

@@ -7,11 +7,11 @@ services:
     container_name: headscale
     command: ["serve"]
     labels:
-      # /etc/homelab/headscale.env and the policy file are read when the
-      # container is created; editing them does not change this file. After
-      # editing headscale.env, bump this number, commit and push. (A policy
-      # change needs no recreate: docker kill -s HUP headscale.)
-      homelab.env-revision: "1"
+      # /etc/homelab/headscale.env is read when the container is created, and
+      # config/config.yaml is a bind mount: editing either does not recreate it.
+      # After editing, bump this number, commit and push. (The policy is in the
+      # database and needs no recreate.)
+      homelab.env-revision: "2"
     restart: unless-stopped
     # Host-only: server URL, OIDC client, trusted proxies, split DNS. See example.env.
     env_file: /etc/homelab/headscale.env
@@ -19,9 +19,10 @@ services:
       # Non-secret settings. The DIRECTORY is mounted, not the file: a single-file
       # bind mount goes stale when the file is replaced (checkout, editor).
       - ./config:/etc/headscale:ro,z
-      # Access policy with real email addresses: host-only, never in git
-      # (policy.example.hujson). Create the directory and file BEFORE pushing the
-      # stack, or the container will not start. Directory mount, same reason.
+      # Seed and backup copy of the access policy, with real email addresses:
+      # host-only, never in git (policy.example.hujson). Headscale itself keeps
+      # the live policy in the database (policy.mode: database). The directory
+      # must exist or the container will not start. Directory mount, same reason.
       - /etc/homelab/headscale:/policy:ro,z
       # SQLite database, noise key, DERP key. This is the whole control plane:
       # back it up.
