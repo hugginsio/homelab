@@ -10,8 +10,8 @@ services:
       # /etc/homelab/headscale.env is read when the container is created, and
       # config/config.yaml is a bind mount: editing either does not recreate it.
       # After editing, bump this number, commit and push. (The policy is in the
-      # database and needs no recreate.)
-      homelab.env-revision: "2"
+      # database, which is the only place it lives: no file in git or on the node.)
+      homelab.env-revision: "3"
     restart: unless-stopped
     # Host-only: server URL, OIDC client, trusted proxies, split DNS. See example.env.
     env_file: /etc/homelab/headscale.env
@@ -19,11 +19,6 @@ services:
       # Non-secret settings. The DIRECTORY is mounted, not the file: a single-file
       # bind mount goes stale when the file is replaced (checkout, editor).
       - ./config:/etc/headscale:ro,z
-      # Seed and backup copy of the access policy, with real email addresses:
-      # host-only, never in git (policy.example.hujson). Headscale itself keeps
-      # the live policy in the database (policy.mode: database). The directory
-      # must exist or the container will not start. Directory mount, same reason.
-      - /etc/homelab/headscale:/policy:ro,z
       # SQLite database, noise key, DERP key. This is the whole control plane:
       # back it up.
       - headscale-data:/var/lib/headscale

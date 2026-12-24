@@ -9,33 +9,30 @@ noise:
 prefixes:
   v4: 100.77.0.0/16
   v6: fd7a:115c:a1e0::/48
-  allocation: sequential
+  allocation: random
 
-# Embedded DERP relay and STUN. verify_clients: only nodes of this tailnet may
-# relay. derp.server.ipv4/ipv6 are deliberately NOT set (behind a proxy, with
-# split DNS). Tailscale's public map is dropped later, once this one is proven
-# (set urls: []); until then it is the fallback.
 derp:
   server:
     enabled: true
     region_id: 999
-    region_code: headscale
-    region_name: Headscale Embedded DERP
+    region_code: hci-can-yul
+    region_name: "Huggins Cloud Infrastructure; YUL, Canada"
     verify_clients: true
     stun_listen_addr: 0.0.0.0:3478
     private_key_path: /var/lib/headscale/derp_server_private.key
     automatically_add_embedded_derp_region: true
-  urls:
-    - https://controlplane.tailscale.com/derpmap/default
+  # Only the embedded relay above: Tailscale's public DERP map is not loaded. To
+  # restore it, set urls to https://controlplane.tailscale.com/derpmap/default.
+  urls: []
   paths: []
-  auto_update_enabled: true
+  auto_update_enabled: false
   update_frequency: 3h
 
 disable_check_updates: true
 
-# 0 = no expiry for nodes without one requested. Tagged nodes never expire.
 node:
-  expiry: 0
+  # Only controls expiry for untagged nodes. For no expiry, set to `0`.
+  expiry: 180d
 
 database:
   type: sqlite
@@ -43,23 +40,12 @@ database:
     path: /var/lib/headscale/db.sqlite
     write_ahead_log: true
 
-# The policy lives in the database (the headscale-data volume) and is edited in
-# Headplane (Access Control) or with `headscale policy get|set`. Headscale does
-# not read a policy file in this mode. An EMPTY database policy allows all traffic:
-# after any reset, load one immediately. The host file /etc/homelab/headscale/
-# policy.hujson (mounted at /policy, real email addresses, never in git) is only a
-# seed and backup; see policy.example.hujson:
-#   docker exec headscale headscale policy set -f /policy/policy.hujson
-# Keep that file in step when you change the policy in Headplane
-# (`headscale policy get > ...`), or you will seed an old one.
 policy:
   mode: database
 
 dns:
   magic_dns: true
-  # Not a real TLD, never queried publicly. Must not contain the server_url host.
   base_domain: mesh.hci
-  # Do NOT take over the clients' DNS: only the split-DNS domains below go to us.
   override_local_dns: false
   nameservers:
     global: []
