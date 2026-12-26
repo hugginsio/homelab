@@ -1,26 +1,15 @@
 services:
-  # Admin web UI for Headscale, served by Caddy at https://mesh.<domain>/admin
-  # for trusted addresses only (caddy/Caddyfile, trusted-ips.caddy). It reaches
-  # Headscale's API on the internal "proxy" network, so that API never needs a
-  # public route. Plan and verification: tmp/headscale-plan.md.
   headplane:
     image: "ghcr.io/tale/headplane:0.8.3@sha256:47ce50f6e8fe91431166083a0f0b57310a111d0a76472b4a7ecb8a662fb0e6d6"
     container_name: headplane
     labels:
-      # /etc/homelab/headplane.env is read when the container is created;
-      # editing it does not change this file. After editing it, bump this
-      # number, commit and push.
+      docker-volume-backup.stop-during-backup: "headplane"
       homelab.env-revision: "1"
     restart: unless-stopped
-    # Host-only: public URL, cookie secret, Headscale API key, OIDC client.
     env_file: /etc/homelab/headplane.env
     volumes:
-      # Non-secret settings. Directory mount (see headscale/compose.yaml).
       - ./config:/etc/headplane:ro,z
-      # Headplane's own database (users, roles) and agent state.
       - headplane-data:/var/lib/headplane
-    # The image runs as root. No Docker socket and no access to Headscale's
-    # config file on purpose: both would hand it far more than it needs.
     read_only: true
     tmpfs:
       - /tmp
@@ -31,15 +20,49 @@ services:
     pids_limit: 200
     # The image ships its own healthcheck (hp_healthcheck).
     networks:
-      # Caddy reaches us here (container_name headplane, port 3000); we reach
-      # Headscale here (http://headscale:8080).
-      - proxy
-      # Outbound: OIDC discovery and login against Pocket ID.
       - egress
+      - proxy-headplane
+      # Headscale's API.
+      - headscale-api
+  backup:
+    image: "ghcr.io/offen/docker-volume-backup:v2.51.0@sha256:9b611d0a0f87add85a05ad7e13110f6d64363da8515da7103fc564a77d079c3f"
+    restart: unless-stopped
+    labels:
+      # Bump after changing /etc/homelab/backup.env (read only at container creation).
+      homelab.env-revision: "1"
+    env_file: /etc/homelab/backup.env
+    environment:
+      AWS_S3_PATH: "can/yul/h01/headplane"
+      BACKUP_CRON_EXPRESSION: "0 1 * * 5"
+      BACKUP_FILENAME: "headplane-%Y-%m-%dT%H-%M-%S.{{ .Extension }}"
+      BACKUP_STOP_DURING_BACKUP_LABEL: "headplane"
+      TZ: "America/Chicago"
+    volumes:
+      - "/etc/homelab/headplane.env:/backup/headplane.env:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "headplane-data:/backup/headplane-data:ro"
+    security_opt:
+      - label=type:container_runtime_t
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/lock
+    cap_drop: [ALL]
+    cap_add:
+      - DAC_READ_SEARCH
+    mem_limit: 256m
+    pids_limit: 100
+    networks:
+      - backup
 volumes:
   headplane-data:
 networks:
-  proxy:
+  proxy-headplane:
     external: true
-    name: proxy
+    name: proxy-headplane
+  headscale-api:
+    external: true
+    name: headscale-api
   egress: {}
+  backup:

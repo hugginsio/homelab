@@ -1,33 +1,20 @@
 services:
-  # Control plane, embedded DERP relay and STUN, SQLite. Caddy fronts everything
-  # except STUN (see caddy/Caddyfile, host mesh.<domain>). Administer with
-  #   docker exec headscale headscale <command>
+  # docker exec headscale headscale <cmd>
   headscale:
     image: "docker.io/headscale/headscale:0.29.9@sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8"
     container_name: headscale
     command: ["serve"]
     labels:
-      # /etc/homelab/headscale.env is read when the container is created, and
-      # config/config.yaml is a bind mount: editing either does not recreate it.
-      # After editing, bump this number, commit and push. (The policy is in the
-      # database, which is the only place it lives: no file in git or on the node.)
-      homelab.env-revision: "3"
+      homelab.env-revision: "5"
+      docker-volume-backup.stop-during-backup: "headscale"
     restart: unless-stopped
-    # Host-only: server URL, OIDC client, trusted proxies, split DNS. See example.env.
     env_file: /etc/homelab/headscale.env
     volumes:
-      # Non-secret settings. The DIRECTORY is mounted, not the file: a single-file
-      # bind mount goes stale when the file is replaced (checkout, editor).
       - ./config:/etc/headscale:ro,z
-      # SQLite database, noise key, DERP key. This is the whole control plane:
-      # back it up.
       - headscale-data:/var/lib/headscale
-    # Unix socket for `docker exec headscale headscale ...`.
     tmpfs:
       - /var/run/headscale
       - /tmp
-    # The image runs as root; the volume it creates is root-owned. Everything
-    # else is locked down (tested: read-only filesystem, no capabilities).
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -41,19 +28,51 @@ services:
       retries: 3
       start_period: 20s
     ports:
-      # STUN for the embedded DERP. UDP is not proxied by Caddy. IPv4 only, like
-      # 443. Published ports do not work on internal networks, hence egress.
       - "0.0.0.0:3478:3478/udp"
     networks:
-      # Caddy and Headplane reach us here (container_name headscale, port 8080).
-      - proxy
-      # Outbound: OIDC discovery and login against Pocket ID, DERP map updates.
       - egress
+      - proxy-headscale
+      # Headplane's path to the Headscale API.
+      - headscale-api
+  backup:
+    image: "ghcr.io/offen/docker-volume-backup:v2.51.0@sha256:9b611d0a0f87add85a05ad7e13110f6d64363da8515da7103fc564a77d079c3f"
+    restart: unless-stopped
+    labels:
+      # Bump after changing /etc/homelab/backup.env (read only at container creation).
+      homelab.env-revision: "1"
+    env_file: /etc/homelab/backup.env
+    environment:
+      AWS_S3_PATH: "can/yul/h01/headscale"
+      BACKUP_CRON_EXPRESSION: "0 1 * * 5"
+      BACKUP_FILENAME: "headscale-%Y-%m-%dT%H-%M-%S.{{ .Extension }}"
+      BACKUP_STOP_DURING_BACKUP_LABEL: "headscale"
+      TZ: "America/Chicago"
+    volumes:
+      - "/etc/homelab/headscale.env:/backup/headscale.env:ro"
+      - "headscale-data:/backup/headscale-data:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    security_opt:
+      - label=type:container_runtime_t
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/lock
+    cap_drop: [ALL]
+    cap_add:
+      - DAC_READ_SEARCH
+    mem_limit: 256m
+    pids_limit: 100
+    networks:
+      - backup
 volumes:
   headscale-data:
 networks:
-  proxy:
+  proxy-headscale:
     external: true
-    name: proxy
-  # Outbound-capable network, required for the published STUN port.
+    name: proxy-headscale
+  headscale-api:
+    external: true
+    name: headscale-api
   egress: {}
+  backup:

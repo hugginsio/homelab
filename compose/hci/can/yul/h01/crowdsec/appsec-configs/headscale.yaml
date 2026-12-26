@@ -1,12 +1,4 @@
-# Per-site WAF exception for Headplane (admin UI), loaded after
-# crowdsecurity/crs-inband (see acquis.d/appsec.yaml).
-#
-# Same reason as pocket-id.yaml: CRS rule 911100 only allows GET, HEAD, POST and
-# OPTIONS, and Headplane may use PUT, PATCH or DELETE (editing nodes, users,
-# keys). Limited to /admin on the mesh host, which is also only reachable from
-# trusted addresses. Extend this file only for real false positives (check
-# `cscli alerts list` / the AppSec logs for the rule id). Headscale's own paths
-# are not inspected apart from /oidc/* and /register/*, which use GET and POST.
+# Remove rule 911100 to allow PUT/PATCH/DELETE
 name: homelab/headscale
 pre_eval:
   - filter: IsInBand && req.Host startsWith "mesh." && req.URL.Path startsWith "/admin"

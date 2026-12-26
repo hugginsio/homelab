@@ -8,7 +8,7 @@ services:
       FIDO_CMDS_URL: "disabled"
       FIDO_MDS_URL: "disabled"
       ICON_LIBRARY_URL: "disabled"
-      TRUST_PROXY: "true"
+      TRUST_PROXY: "10.89.1.2"
       VERSION_CHECK_DISABLED: "true"
     user: "65532:65532"
     read_only: true
@@ -31,17 +31,21 @@ services:
       - pocket-id-data:/app/data
       - pocket-id-cache:/app/cache
     networks:
-      - proxy
+      - proxy-pocket-id
       - egress
   backup:
     image: "ghcr.io/offen/docker-volume-backup:v2.51.0@sha256:9b611d0a0f87add85a05ad7e13110f6d64363da8515da7103fc564a77d079c3f"
     restart: unless-stopped
+    labels:
+      # Bump after changing /etc/homelab/backup.env (read only at container creation).
+      homelab.env-revision: "1"
     env_file: /etc/homelab/backup.env
     environment:
-      AWS_S3_PATH: "pocket-id"
-      BACKUP_CRON_EXPRESSION: "0 3 * * *"
+      AWS_S3_PATH: "can/yul/h01/pocket-id"
+      BACKUP_CRON_EXPRESSION: "0 1 * * 5"
       BACKUP_FILENAME: "pocket-id-%Y-%m-%dT%H-%M-%S.{{ .Extension }}"
       BACKUP_STOP_DURING_BACKUP_LABEL: "pocket-id"
+      TZ: "America/Chicago"
     volumes:
       - "/etc/homelab/pocket-id.env:/backup/pocket-id.env:ro"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
@@ -64,8 +68,8 @@ volumes:
   pocket-id-data:
   pocket-id-cache:
 networks:
-  proxy:
+  proxy-pocket-id:
     external: true
-    name: proxy
+    name: proxy-pocket-id
   egress:
   backup:

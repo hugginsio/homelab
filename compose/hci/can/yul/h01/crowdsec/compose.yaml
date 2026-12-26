@@ -2,63 +2,44 @@ services:
   crowdsec:
     image: "docker.io/crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
     restart: unless-stopped
-    # /etc/homelab/crowdsec.env: BOUNCER_KEY_caddy=<key>. Registers a bouncer
-    # named "caddy" with that key (one key per bouncer). Also read by caddy.
     env_file:
       - /etc/homelab/crowdsec.env
     environment:
-      # appsec-crs-inband: OWASP Core Rule Set that BLOCKS requests. The plain
-      # appsec-crs / crowdsecurity/crs config is out-of-band (detect only).
-      # appsec-generic-rules is CrowdSec's own rule set, not CRS.
       COLLECTIONS: >-
         crowdsecurity/caddy crowdsecurity/sshd crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs-inband
     volumes:
-      # Mount the acquisition files one by one, not the directory: the image's
-      # entrypoint rsyncs defaults into /etc/crowdsec on first start under
-      # `set -e`, and a read-only acquis.d directory makes that fail (exit 23),
-      # so the container only came up on its second try.
-      - ./acquis.d/caddy.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro,z
+      # Acquisition files must be mounted individually due to default image behavior
       - ./acquis.d/appsec.yaml:/etc/crowdsec/acquis.d/appsec.yaml:ro,z
+      - ./acquis.d/caddy.yaml:/etc/crowdsec/acquis.d/caddy.yaml:ro,z
       - ./acquis.d/sshd.yaml:/etc/crowdsec/acquis.d/sshd.yaml:ro,z
-      # Decision profiles: worst offenders also get a ban-nft decision.
+      # Decision profiles
       - ./profiles.yaml:/etc/crowdsec/profiles.yaml:ro,z
-      # Per-site WAF exceptions (loaded by name from acquis.d/appsec.yaml).
+      # Per-site WAF exceptions
       - ./appsec-configs/pocket-id.yaml:/etc/crowdsec/appsec-configs/pocket-id.yaml:ro,z
       - ./appsec-configs/headscale.yaml:/etc/crowdsec/appsec-configs/headscale.yaml:ro,z
+      # Required volumes (due to read-only root, etc.)
       - crowdsec_config:/etc/crowdsec
-      # Required volume since CrowdSec 1.7.0.
       - crowdsec_data:/var/lib/crowdsec/data
-      # The image keeps its preloaded data files in /staging and symlinks them
-      # into the data volume. With a read-only root filesystem, `cscli hub
-      # upgrade` then fails writing through those links (chtimes: read-only file
-      # system) and rule and data updates stop. A named volume here is filled from
-      # the image on first use and is writable.
       - crowdsec_staging:/staging/var/lib/crowdsec/data
       - caddy_logs:/var/log/caddy:ro
-      # Written by homelab-sshd-log.service on the host.
+      # The host SSH log
       - /var/log/homelab/sshd:/var/log/sshd:ro,z
-    # Tested: starts and runs read-only with these tmpfs mounts.
     read_only: true
     tmpfs:
-      - /tmp
-      - /var/log/crowdsec
+      - "/tmp"
+      - "/var/log/crowdsec"
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     mem_limit: 768m
     pids_limit: 300
-    # LAPI on the host's loopback only, for the firewall bouncer (host network).
-    # Docker cannot publish from an internal network, so this works through the
-    # `egress` network. AppSec (7422) is never published.
+    # Explicitly use host loopback ONLY
     ports:
       - "127.0.0.1:8080:8080"
     networks:
-      # LAPI (8080) and AppSec (7422) are reachable by containers on the internal
-      # network; egress is for the hub and CAPI.
       - crowdsec
       - egress
 networks:
-  # Created on the host by homelab-docker-resources.service.
   crowdsec:
     external: true
     name: crowdsec
@@ -67,7 +48,6 @@ volumes:
   crowdsec_staging:
   crowdsec_config:
   crowdsec_data:
-  # Created on the host by homelab-docker-resources.service.
   caddy_logs:
     external: true
     name: caddy_logs

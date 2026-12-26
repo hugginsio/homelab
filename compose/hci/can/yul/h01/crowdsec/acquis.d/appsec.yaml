@@ -1,15 +1,13 @@
-# AppSec component, called by the Caddy bouncer. Internal network only; never publish.
 # appsec-default: CrowdSec virtual patching + generic rules.
-# crs-inband: OWASP Core Rule Set, blocking (XSS, SQLi, ...). Expect some
-# false positives on real apps; per-site exceptions are separate configs
-# listed last (appsec-configs/).
+# crs-inband: OWASP Core Rule Set, blocking (XSS, SQLi, ...).
+# homelab: per-stack exceptions (always list last)
 source: appsec
 name: caddy-appsec
 listen_addr: 0.0.0.0:7422
 appsec_configs:
   - crowdsecurity/appsec-default
   - crowdsecurity/crs-inband
-  - homelab/pocket-id
   - homelab/headscale
+  - homelab/pocket-id
 labels:
   type: appsec

@@ -1,0 +1,7 @@
+{
+  "TCP": {
+    "80": {
+      "TCPForward": "crowdsec-ui:3000"
+    }
+  }
+}

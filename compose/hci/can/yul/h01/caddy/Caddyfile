@@ -31,7 +31,7 @@
 	dynamic_dns {
 		provider cloudflare {env.CF_API_TOKEN}
 		domains {
-			{$DOMAIN_EXT} whoami who mesh
+			{$DOMAIN_EXT} who mesh
 		}
 		# Two independent sources so one bad answer cannot move the records.
 		ip_source simple_http https://icanhazip.com
@@ -61,7 +61,7 @@
 }
 
 # Trusted public addresses for admin surfaces, kept on the host, not in git
-# (trusted-ips.example.caddy in this directory). Defines (trusted_ips), which
+# (example.caddy in this directory). Defines (trusted_ips), which
 # declares @untrusted. Edit the file, then reload Caddy; no redeploy needed.
 import /etc/caddy/trusted-ips.caddy
 
@@ -85,7 +85,7 @@ import /etc/caddy/trusted-ips.caddy
 	}
 	header {
 		-Server
-		Strict-Transport-Security "max-age=604800"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 	}
@@ -101,20 +101,34 @@ import /etc/caddy/trusted-ips.caddy
 			roll_keep 3
 			roll_keep_for 72h
 		}
-		format json
+		# OIDC codes, state and registration IDs are bearer-ish values: keep them
+		# out of the log (and out of CrowdSec's reach) but keep the rest of the URI.
+		format filter {
+			wrap json
+			request>uri regexp `^(/register/)[^?]+` {1}REDACTED
+			request>uri query {
+				replace code REDACTED
+				replace state REDACTED
+				replace id_token REDACTED
+				replace access_token REDACTED
+				replace token REDACTED
+			}
+		}
 	}
 }
 
-# Test backend
-whoami.{$DOMAIN_EXT} {
-	import cloudflare_tls
-	import hardening 1MB 30s
-
-	# Order matters: bouncer, then AppSec, then the proxy.
-	route {
-		crowdsec
-		appsec
-		reverse_proxy whoami:8080
+# Extra headers for admin/identity UIs (Pocket ID, Headplane). Not a script-src
+# CSP: both UIs ship inline scripts and I cannot test one here, so this limits
+# framing, plugins and <base> injection only. Tighten after checking the browser
+# console. `defer` so the upstream cannot override these.
+(admin_headers) {
+	header {
+		defer
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
 	}
 }
 
@@ -124,6 +138,7 @@ who.{$DOMAIN_EXT} {
 	import cloudflare_tls
 	# Uploads (logos, profile pictures) are up to 10 MB.
 	import hardening 10MB 30s
+	import admin_headers
 
 	route {
 		crowdsec
@@ -155,9 +170,10 @@ mesh.{$DOMAIN_EXT} {
 		crowdsec
 
 		# Headplane: trusted addresses only (same list as Pocket ID's admin API).
-		# It reaches Headscale's API itself, over the proxy network.
+		# It reaches Headscale's API itself, over the headscale-api network.
 		handle /admin* {
 			import trusted_ips
+			import admin_headers
 			# One route: the gate must run before appsec and the proxy, and the
 			# default directive order would put a nested route before respond.
 			route {

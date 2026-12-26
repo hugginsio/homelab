@@ -1,6 +1,4 @@
-# CrowdSec firewall bouncer (nftables, set-only). There is no official image, so
-# it is built on the host from the pinned upstream release, like Caddy. The
-# release asset's sha256 is the digest GitHub shows for it; bump both together.
+# Custom build because there is no official image.
 FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 
 ARG BOUNCER_VERSION=v0.0.38

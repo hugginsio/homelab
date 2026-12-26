@@ -1,23 +1,13 @@
-# Headplane settings that are neither secret nor site-specific. Everything else
-# comes from environment variables, which beat this file (HEADPLANE_ plus the
-# key with "." written as "__"): see example.env. Reference:
-# https://github.com/tale/headplane/blob/main/config.example.yaml (pinned 0.8.3).
 server:
   host: 0.0.0.0
   port: 3000
-  # Served under /admin on the Headscale host (one origin, no CORS). base_url
-  # (env) is the public host WITHOUT this path.
   base_path: /admin
   cookie_secure: true
   cookie_max_age: 86400
   data_path: /var/lib/headplane
 
 headscale:
-  # Headscale's HTTP API on the internal network (not gRPC, not public).
   url: http://headscale:8080
-  # No config_path: Headplane does not get Headscale's config (it holds the
-  # OIDC secret), so DNS settings and sign-in restrictions are not editable here;
-  # they live in git and the env file. No Docker integration either.
 
 integration:
   agent:

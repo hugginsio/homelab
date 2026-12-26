@@ -26,7 +26,7 @@ services:
       # z: relabel for SELinux (host path is under the doco-cd data volume)
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
       # Trusted public addresses for admin surfaces. Host-only, never in git
-      # (trusted-ips.example.caddy). Must exist before this stack is deployed.
+      # (example.caddy). Must exist before this stack is deployed.
       - /etc/homelab/trusted-ips.caddy:/etc/caddy/trusted-ips.caddy:ro,z
       - caddy_data:/data
       - caddy_config:/config
@@ -45,17 +45,32 @@ services:
     mem_limit: 256m
     pids_limit: 200
     networks:
-      - edge
-      - proxy
-      - crowdsec
+      edge:
+      # One internal network per backend, so backends cannot reach each other.
+      # Caddy has a fixed .2 on each subnet (docker-resources.sh in
+      # fcos/.../config.bu). Pocket ID's TRUST_PROXY and Headscale's
+      # trusted_proxies name these addresses.
+      proxy-pocket-id:
+        ipv4_address: 10.89.1.2
+      proxy-headscale:
+        ipv4_address: 10.89.2.2
+      proxy-headplane:
+        ipv4_address: 10.89.3.2
+      crowdsec:
 networks:
   # Outbound access (ACME) and the published port.
   edge: {}
   # Shared resources below are created on the host by homelab-docker-resources.service.
-  # Internal: Caddy <-> backends. Backend stacks join it as external too.
-  proxy:
+  # Internal: Caddy <-> one backend each. The backend stack joins its own as external.
+  proxy-pocket-id:
     external: true
-    name: proxy
+    name: proxy-pocket-id
+  proxy-headscale:
+    external: true
+    name: proxy-headscale
+  proxy-headplane:
+    external: true
+    name: proxy-headplane
   # Internal: Caddy <-> CrowdSec.
   crowdsec:
     external: true

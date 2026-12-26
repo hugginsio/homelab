@@ -4,13 +4,11 @@ services:
     image: homelab/crowdsec-bouncer:v0.0.38
     container_name: crowdsec-bouncer
     restart: unless-stopped
-    # /etc/homelab/crowdsec-bouncer.env: API_KEY=<same value as BOUNCER_KEY_firewall
-    # in crowdsec.env>.
     env_file:
       - /etc/homelab/crowdsec-bouncer.env
-    # nftables lives in the host's network namespace, so this one container needs
-    # host networking and NET_ADMIN. It publishes nothing and listens on nothing.
     network_mode: host
+    x-policy-exempt:
+      host-namespace: "fills an nftables set, which lives in the host network namespace"
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt:

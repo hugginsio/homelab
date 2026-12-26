@@ -4,6 +4,20 @@ services:
     restart: unless-stopped
     security_opt:
       - label=type:container_runtime_t
+      - no-new-privileges:true
+    # Runs as root, which it needs for the socket and /etc/homelab (0700). Tested
+    # with every capability dropped: git, pulls, `build:` and bind mounts all work.
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
+      # Doco-CD links the data volume's host path (/var/lib/docker/volumes/...)
+      # to /data, so relative bind mounts in stacks resolve on the host.
+      - /var/lib/docker
+      # Docker client config; needed for stacks that use `build:`.
+      - /root/.docker
+    mem_limit: 512m
+    pids_limit: 200
     environment:
       SELF_UPDATE_ENABLED: "true"
       SELF_UPDATE_STRATEGY: auto
@@ -13,8 +27,7 @@ services:
           reference: main
           interval: 300
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # Host-only env files (secrets) referenced by other stacks' env_file
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/homelab:/etc/homelab:ro
       - data:/data
     healthcheck:

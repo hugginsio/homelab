@@ -1,5 +1,4 @@
-# sshd log lines, written by homelab-sshd-log.service on the host (FCOS has no
-# auth.log, only the journal, and this image has no journalctl).
+# sshd.log is written by homelab-sshd-log.service due to FCOS
 source: file
 filenames:
   - /var/log/sshd/sshd.log

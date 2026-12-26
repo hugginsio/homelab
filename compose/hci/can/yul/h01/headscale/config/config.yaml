@@ -11,6 +11,9 @@ prefixes:
   v6: fd7a:115c:a1e0::/48
   allocation: random
 
+trusted_proxies:
+  - "10.89.2.2/32"
+
 derp:
   server:
     enabled: true
@@ -21,8 +24,6 @@ derp:
     stun_listen_addr: 0.0.0.0:3478
     private_key_path: /var/lib/headscale/derp_server_private.key
     automatically_add_embedded_derp_region: true
-  # Only the embedded relay above: Tailscale's public DERP map is not loaded. To
-  # restore it, set urls to https://controlplane.tailscale.com/derpmap/default.
   urls: []
   paths: []
   auto_update_enabled: false
@@ -45,11 +46,16 @@ policy:
 
 dns:
   magic_dns: true
-  base_domain: mesh.hci
-  override_local_dns: false
+  base_domain: ""
+  override_local_dns: true
   nameservers:
-    global: []
-    # Set through HEADSCALE_DNS_NAMESERVERS_SPLIT (JSON), see example.env.
+    global:
+      - "https://cloudflare-dns.com/dns-query"
+      - "https://dns.quad9.net/dns-query"
+      - "1.1.1.1"
+      - "1.0.0.1"
+      - "9.9.9.9"
+      - "149.112.112.112"
     split: {}
   search_domains: []
   extra_records: []

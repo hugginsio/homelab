@@ -1,7 +1,5 @@
-# CrowdSec firewall bouncer, set-only: it creates no tables or rules and only
-# keeps the `crowdsec_worst` set in our own `inet homelab` table (fcos
-# homelab.nft) in step with CrowdSec. The rules that drop the set's members live
-# in homelab.nft. The API key is rendered in by entrypoint.sh.
+# This bouncer keeps the worst offenders list synced with nftables.
+# That magic string for the API key is rendered in by the entrypoint script.
 mode: nftables
 update_frequency: 10s
 log_mode: stdout
@@ -10,12 +8,10 @@ api_url: http://127.0.0.1:8080/
 api_key: __API_KEY__
 insecure_skip_verify: false
 deny_action: DROP
-# Only the decision type written by the worst-offender profile (crowdsec/profiles.yaml).
-# Ordinary bans (type "ban") stay with Caddy and are NOT mirrored here.
+# Ordinary bans stay on the reverse proxy, only custom profiles ban via nftables.
 supported_decisions_types:
   - ban-nft
 blacklists_ipv4: crowdsec_worst
-# IPv6 443 is not served, and the host has a single /128.
 disable_ipv6: true
 nftables:
   ipv4:

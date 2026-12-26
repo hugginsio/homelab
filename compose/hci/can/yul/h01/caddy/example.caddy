@@ -1,0 +1,6 @@
+# sudo vi /etc/homelab/trusted-ips.caddy
+# sudo sh -c 'chown root:root /etc/homelab/trusted-ips.caddy && chmod 600 /etc/homelab/trusted-ips.caddy'
+
+(trusted_ips) {
+	@untrusted not remote_ip CHANGE_ME/32
+}

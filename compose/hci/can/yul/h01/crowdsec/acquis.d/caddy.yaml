@@ -1,11 +1,7 @@
-# Caddy JSON access logs (written by the caddy stack).
-# CrowdSec starts before Caddy creates the file. By default a glob that matches
-# nothing in an existing directory is never rescanned, so the directory is
-# watched explicitly (force_inotify) and also rescanned every 30s as a backstop.
 source: file
 filenames:
   - /var/log/caddy/access*.log
-force_inotify: true
+force_inotify: true # required for persistent match on new stack
 discovery_poll_enable: true
 labels:
   type: caddy
