@@ -101,11 +101,11 @@ import /etc/caddy/trusted-ips.caddy
 			roll_keep 3
 			roll_keep_for 72h
 		}
-		# OIDC codes, state and registration IDs are bearer-ish values: keep them
-		# out of the log (and out of CrowdSec's reach) but keep the rest of the URI.
+		# OIDC codes and state are bearer-ish values: keep them out of the log but
+		# keep the rest of the URI. (Caddy cannot mix a regexp filter with the query
+		# filter on request>uri, so the /register/<id> path segment is not redacted.)
 		format filter {
 			wrap json
-			request>uri regexp `^(/register/)[^?]+` {1}REDACTED
 			request>uri query {
 				replace code REDACTED
 				replace state REDACTED
