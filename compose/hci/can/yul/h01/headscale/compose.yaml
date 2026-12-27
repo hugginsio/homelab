@@ -5,7 +5,7 @@ services:
     container_name: headscale
     command: ["serve"]
     labels:
-      homelab.env-revision: "5"
+      homelab.env-revision: "6"
       docker-volume-backup.stop-during-backup: "headscale"
     restart: unless-stopped
     env_file: /etc/homelab/headscale.env

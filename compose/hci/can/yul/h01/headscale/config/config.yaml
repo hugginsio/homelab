@@ -46,7 +46,6 @@ policy:
 
 dns:
   magic_dns: true
-  base_domain: ""
   override_local_dns: true
   nameservers:
     global:
