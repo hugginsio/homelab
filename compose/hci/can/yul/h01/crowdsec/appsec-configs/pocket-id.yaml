@@ -1,6 +1,6 @@
 # Remove rule 911100 to allow PUT/PATCH/DELETE
 name: homelab/pocket-id
 pre_eval:
-  - filter: IsInBand && req.Host startsWith "who."
+  - filter: IsInBand && req.Host startsWith "who." && req.URL.Path startsWith "/api/"
     apply:
       - RemoveInBandRuleByID(911100)

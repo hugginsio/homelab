@@ -7,6 +7,24 @@ filters:
   - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() startsWith "crowdsecurity/ssh"
 decisions:
   - type: ban-nft
+    duration: 168h
+on_success: continue
+---
+name: worst_offenders_vpatch
+filters:
+  # All virtual patches relate to a known exploit.
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && (Alert.GetScenario() startsWith "crowdsecurity/vpatch-" || Alert.GetScenario() == "crowdsecurity/appsec-vpatch")
+decisions:
+  - type: ban-nft
+    duration: 168h
+on_success: continue
+---
+name: worst_offenders_probing
+filters:
+  # Scanners hunting for admin panels are rarely ever legitimate traffic.
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() startsWith "crowdsecurity/http-" && Alert.GetScenario() != "crowdsecurity/http-crawl-non_statics"
+decisions:
+  - type: ban-nft
     duration: 24h
 on_success: continue
 ---
@@ -17,6 +35,15 @@ decisions:
   - type: ban-nft
     duration: 168h
 on_success: continue
+---
+name: waf_ip_remediation
+filters:
+  # Bans resulting from anomaly scoring can sometimes be false positive, so ban at L7.
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() startsWith "crowdsecurity/appsec-"
+decisions:
+  - type: ban
+    duration: 24h
+on_success: break
 ---
 name: default_ip_remediation
 filters:
